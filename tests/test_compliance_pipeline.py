@@ -200,6 +200,66 @@ class CompliancePipelineTest(unittest.TestCase):
             for fn in ("compliance_report.json", "compliance_report.md", "violations.csv"):
                 self.assertTrue(os.path.isfile(os.path.join(out_dir, fn)))
 
+    def test_false_positive_guards(self) -> None:
+        """Verify de-id placeholders, same-day date-only comparisons, lab alt_cols, and slim cost tables."""
+        with tempfile.TemporaryDirectory() as tmp:
+            _write_csv(
+                tmp,
+                "病案首页.csv",
+                [
+                    "visit_source_concept_id", "person_id", "medical_record_id", "payment_way",
+                    "gender_source_value", "birth_date", "age", "marital_status",
+                    "admission_date", "discharge_date", "discharge_type", "total_cost",
+                    "contacts_name", "phone",
+                ],
+                [
+                    [
+                        "V100", "P100", "MR100", "医保", "1", "2000-01-01", "25", "10",
+                        "2025-05-01 09:00:00", "2025-05-03", "1", "1000.00",
+                        "家长脱敏", "138****1234",
+                    ]
+                ],
+            )
+            _write_csv(
+                tmp,
+                "门急诊病历.csv",
+                ["visit_source_concept_id", "note_date", "section_name", "section_text"],
+                [["V100", "2025-05-01", "姓名", "测试脱敏儿童"]],
+            )
+            _write_csv(
+                tmp,
+                "住院检验记录.csv",
+                [
+                    "visit_source_concept_id", "measurement_date", "measurement_name",
+                    "value_as_number", "value_source_value", "sample_name",
+                    "receiving_date", "report_date", "range_low", "range_high", "unit_source_value",
+                ],
+                [
+                    [
+                        "V100", "2025-05-01", "白细胞计数", "6.5", "", "全血",
+                        "2025-05-01 09:00:00", "2025-05-01", "4.0", "10.0", "10^9/L",
+                    ]
+                ],
+            )
+
+            tables = load_mapped_tables(tmp, self.mapping_cfg)
+            sg = run_security_and_deid_gate(tables, self.mapping_cfg)
+            # 家长脱敏 / 测试脱敏儿童 / 138****1234 must NOT trigger P0 veto
+            self.assertEqual(sg["decision"], "PASS")
+            self.assertEqual(sg["p0_patient_veto_count"], 0)
+
+            engine = ComplianceRuleEngine(tables, self.mapping_cfg, self.code_systems)
+            rr = engine.run_all(security_gate=sg)
+            rule_map = {r["rule_id"]: r for r in rr["rules"]}
+            # Lab value_as_number satisfies WS 445.4 required result
+            self.assertEqual(rule_map["REQ_WS_445_4"]["pass_rate_pct"], 100.0)
+            # Same-day 09:00 vs date-only must NOT report inversion
+            self.assertEqual(rule_map["TIME_LAB_REPORT_ORDER"]["pass_rate_pct"], 100.0)
+            # Slim front page without 24 cost columns skips 24-item cost sum check
+            self.assertEqual(rule_map["FP_COST_RECONCILE"]["checked_count"], 0)
+            # "医保" is semantically mappable -> etl_mappable, not rwe_critical invalid
+            self.assertEqual(rule_map["CODE_CV07_10_005_PAYMENT_WAY"]["rwe_impact"], "etl_mappable")
+
 
 if __name__ == "__main__":
     unittest.main()

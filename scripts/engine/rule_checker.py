@@ -7,7 +7,13 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
-from .common import parse_dt, parse_float, pct as _pct
+from .common import (
+    has_time_component,
+    is_deidentified_placeholder,
+    parse_dt,
+    parse_float,
+    pct as _pct,
+)
 from .loader import LoadedTable
 
 
@@ -72,11 +78,9 @@ def normalize_code_value(code_system: Dict[str, Any], raw: str) -> Tuple[str, Op
 
 def _is_masked_or_empty(val: str, mask_tokens: set) -> bool:
     v = (val or "").strip()
-    if not v or v in mask_tokens:
+    if not v:
         return True
-    if set(v) <= {"*", "-"}:
-        return True
-    return False
+    return is_deidentified_placeholder(v, mask_tokens)
 
 
 def load_code_dictionary(dict_path: Optional[str]) -> Optional[set]:
@@ -332,10 +336,29 @@ class ComplianceRuleEngine:
 
             for fspec in tcfg.get("required_fields", []):
                 col = fspec["col"]
+                alt_cols = fspec.get("alt_cols", [])
                 de = fspec["de"]
                 label = fspec["label"]
                 is_sens = bool(fspec.get("sensitive", False))
-                col_present = col in tbl.unique_headers
+                candidate_cols = [c for c in [col, *alt_cols] if c in tbl.unique_headers]
+                col_present = bool(candidate_cols)
+
+                # If an entire column is absent from a slim table schema, record once at TABLE_LEVEL
+                # rather than exploding into row_count duplicate empty-cell violations.
+                if not col_present:
+                    if not is_sens:
+                        self._add_violation(ViolationRecord(
+                            rule_id=f"REQ_{part.replace(' ', '_').replace('.', '_')}",
+                            standard_ref=f"{part} / {de}",
+                            category="必填数据元完备性",
+                            severity="warning",
+                            table_file=tbl.file_name,
+                            visit_id="TABLE_LEVEL",
+                            field_name=f"{col}({label})",
+                            observed_value="<源表未导出该列>",
+                            detail=f"{part} 非敏感必填数据元 `{label}({de})` 在源表表头中未导出（表级缺失，不按行重复计空值）。",
+                        ))
+                    continue
 
                 checked = len(tbl.rows)
                 filled_real = 0
@@ -346,7 +369,12 @@ class ComplianceRuleEngine:
 
                 for r in tbl.rows:
                     vid = r.get(vkey, "") if vkey else ""
-                    raw = r.get(col, "") if col_present else ""
+                    raw = ""
+                    for cc in candidate_cols:
+                        cand_val = r.get(cc, "").strip()
+                        if cand_val:
+                            raw = cand_val
+                            break
                     row_is_sens = is_sens or (
                         col == "section_text" and r.get("section_name", "").strip() in sensitive_sections
                     )
@@ -730,12 +758,15 @@ class ComplianceRuleEngine:
                     ))
 
             # 4.2 Total cost == sum(top-level cost items) & selfpay <= total & non-negative
+            # Only perform 24-item sum reconciliation when the front-page schema actually exports the full breakdown.
+            present_cost_cols = [c for c in top_cost_cols if c in tbl.unique_headers]
+            full_cost_breakdown = len(present_cost_cols) >= min(20, len(top_cost_cols))
             total_cost = parse_float(r.get("total_cost", ""))
-            if total_cost is not None:
+            if total_cost is not None and full_cost_breakdown:
                 cost_chk += 1
                 sub_sum = 0.0
                 neg_cols: List[str] = []
-                for c in top_cost_cols:
+                for c in present_cost_cols:
                     v = parse_float(r.get(c, ""))
                     if v is not None:
                         if v < 0:
@@ -923,17 +954,18 @@ class ComplianceRuleEngine:
     def _check_cross_table_and_timeliness(self) -> Dict[str, Any]:
         fp_tbl = self.tables.get("inpatient_front_page")
         ib_tbl = self.tables.get("inpatient_basic")
-        adm_by_vid: Dict[str, datetime] = {}
-        dis_by_vid: Dict[str, datetime] = {}
+        adm_by_vid: Dict[str, Tuple[Any, bool]] = {}
+        dis_by_vid: Dict[str, Any] = {}
         fp_demo_by_vid: Dict[str, Dict[str, str]] = {}
 
         if fp_tbl and fp_tbl.exists:
             for r in fp_tbl.rows:
                 vid = r.get("visit_source_concept_id", "")
-                adt = parse_dt(r.get("admission_date", ""))
+                raw_adm = r.get("admission_date", "")
+                adt = parse_dt(raw_adm)
                 ddt = parse_dt(r.get("discharge_date", ""))
                 if adt:
-                    adm_by_vid[vid] = adt
+                    adm_by_vid[vid] = (adt, has_time_component(raw_adm))
                 if ddt:
                     dis_by_vid[vid] = ddt
                 fp_demo_by_vid[vid] = r
@@ -976,21 +1008,22 @@ class ComplianceRuleEngine:
             "住院基本信息表与病案首页性别/出生日期一致性", demo_chk, demo_ok, demo_chk - demo_ok
         )
 
-        # 5.2 Statutory timeliness: Admission Note <= 24h, First Course <= 8h, Discharge <= 24h post-discharge
+        # 5.2 Statutory timeliness: Admission Note <= 24h, First Course <= 8h
         adm_tbl = self.tables.get("admission_note")
         adm_24_chk = adm_24_ok = 0
         if adm_tbl and adm_tbl.exists and adm_by_vid:
-            earliest_by_vid: Dict[str, datetime] = {}
+            earliest_by_vid: Dict[str, Tuple[Any, bool]] = {}
             for r in adm_tbl.rows:
                 vid = r.get("visit_source_concept_id", "")
-                ndt = parse_dt(r.get("note_date", ""))
+                raw_nd = r.get("note_date", "")
+                ndt = parse_dt(raw_nd)
                 if vid and ndt:
-                    if vid not in earliest_by_vid or ndt < earliest_by_vid[vid]:
-                        earliest_by_vid[vid] = ndt
-            for vid, adt in adm_by_vid.items():
+                    if vid not in earliest_by_vid or ndt < earliest_by_vid[vid][0]:
+                        earliest_by_vid[vid] = (ndt, has_time_component(raw_nd))
+            for vid, (adt, adm_has_t) in adm_by_vid.items():
                 adm_24_chk += 1
-                ndt = earliest_by_vid.get(vid)
-                if ndt is None:
+                rec_n = earliest_by_vid.get(vid)
+                if rec_n is None:
                     self._add_violation(ViolationRecord(
                         rule_id="TIME_ADMISSION_NOTE_24H",
                         standard_ref="《病历书写基本规范》第18条 / WS 445.12",
@@ -1003,8 +1036,16 @@ class ComplianceRuleEngine:
                         detail="住院病案首页存在该就诊，但入院记录表中完全缺失该就诊记录。",
                     ))
                 else:
-                    hrs = (ndt - adt).total_seconds() / 3600.0
-                    if -1.0 <= hrs <= 24.0:
+                    ndt, note_has_t = rec_n
+                    if not (adm_has_t and note_has_t):
+                        day_diff = (ndt.date() - adt.date()).days
+                        ok_24 = (0 <= day_diff <= 1)
+                        obs_str = f"{day_diff:+d}d (日期精度)"
+                    else:
+                        hrs = (ndt - adt).total_seconds() / 3600.0
+                        ok_24 = (-1.0 <= hrs <= 24.0)
+                        obs_str = f"{hrs:+.1f}h"
+                    if ok_24:
                         adm_24_ok += 1
                     else:
                         self._add_violation(ViolationRecord(
@@ -1015,8 +1056,8 @@ class ComplianceRuleEngine:
                             table_file="入院记录.csv",
                             visit_id=vid,
                             field_name="note_date",
-                            observed_value=f"{hrs:+.1f}h",
-                            detail=f"入院记录书写时间({ndt})距入院({adt})为 {hrs:+.1f} 小时，超出规范24小时时限。",
+                            observed_value=obs_str,
+                            detail=f"入院记录书写时间({ndt})距入院({adt})为 {obs_str}，超出规范24小时时限。",
                         ))
         self._record_rule_summary(
             "TIME_ADMISSION_NOTE_24H", "《病历书写基本规范》第18条 / WS 445.12", "病历书写时限规范",
@@ -1027,16 +1068,17 @@ class ComplianceRuleEngine:
         fc_tbl = self.tables.get("first_course_note")
         fc_8_chk = fc_8_ok = 0
         if fc_tbl and fc_tbl.exists and adm_by_vid:
-            fc_by_vid: Dict[str, datetime] = {}
+            fc_by_vid: Dict[str, Tuple[Any, bool]] = {}
             for r in fc_tbl.rows:
                 vid = r.get("visit_source_concept_id", "")
-                ndt = parse_dt(r.get("note_date", ""))
-                if vid and ndt and (vid not in fc_by_vid or ndt < fc_by_vid[vid]):
-                    fc_by_vid[vid] = ndt
-            for vid, adt in adm_by_vid.items():
+                raw_nd = r.get("note_date", "")
+                ndt = parse_dt(raw_nd)
+                if vid and ndt and (vid not in fc_by_vid or ndt < fc_by_vid[vid][0]):
+                    fc_by_vid[vid] = (ndt, has_time_component(raw_nd))
+            for vid, (adt, adm_has_t) in adm_by_vid.items():
                 fc_8_chk += 1
-                ndt = fc_by_vid.get(vid)
-                if ndt is None:
+                rec_fc = fc_by_vid.get(vid)
+                if rec_fc is None:
                     self._add_violation(ViolationRecord(
                         rule_id="TIME_FIRST_COURSE_8H",
                         standard_ref="《病历书写基本规范》第22条 / WS 445.13",
@@ -1049,8 +1091,16 @@ class ComplianceRuleEngine:
                         detail="住院病案首页存在该就诊，但首次病程记录表中缺失记录。",
                     ))
                 else:
-                    hrs = (ndt - adt).total_seconds() / 3600.0
-                    if -1.0 <= hrs <= 8.0:
+                    ndt, note_has_t = rec_fc
+                    if not (adm_has_t and note_has_t):
+                        day_diff = (ndt.date() - adt.date()).days
+                        ok_8 = (day_diff == 0)
+                        obs_str = f"{day_diff:+d}d (日期精度)"
+                    else:
+                        hrs = (ndt - adt).total_seconds() / 3600.0
+                        ok_8 = (-1.0 <= hrs <= 8.0)
+                        obs_str = f"{hrs:+.1f}h"
+                    if ok_8:
                         fc_8_ok += 1
                     else:
                         self._add_violation(ViolationRecord(
@@ -1061,8 +1111,8 @@ class ComplianceRuleEngine:
                             table_file="首次病程记录.csv",
                             visit_id=vid,
                             field_name="note_date",
-                            observed_value=f"{hrs:+.1f}h",
-                            detail=f"首次病程记录时间({ndt})距入院({adt})为 {hrs:+.1f} 小时，超出规范8小时时限。",
+                            observed_value=obs_str,
+                            detail=f"首次病程记录时间({ndt})距入院({adt})为 {obs_str}，超出规范8小时时限。",
                         ))
         self._record_rule_summary(
             "TIME_FIRST_COURSE_8H", "《病历书写基本规范》第22条 / WS 445.13", "病历书写时限规范",
@@ -1070,7 +1120,7 @@ class ComplianceRuleEngine:
             rwe_impact="admin_reference",
         )
 
-        # 5.3 Order start <= end & Lab report >= receiving
+        # 5.3 Order start <= end & Lab report >= receiving (date-precision-aware to prevent 00:00 false inversions)
         ord_chk = ord_ok = 0
         for tkey, s_col, e_col in [
             ("inpatient_drug_order", "drug_exposure_start_date", "drug_exposure_end_date"),
@@ -1081,11 +1131,16 @@ class ComplianceRuleEngine:
             if not t or not t.exists:
                 continue
             for r in t.rows:
-                sd = parse_dt(r.get(s_col, ""))
-                ed = parse_dt(r.get(e_col, ""))
+                raw_s, raw_e = r.get(s_col, ""), r.get(e_col, "")
+                sd = parse_dt(raw_s)
+                ed = parse_dt(raw_e)
                 if sd and ed:
                     ord_chk += 1
-                    if ed >= sd:
+                    if has_time_component(raw_s) and has_time_component(raw_e):
+                        valid_ord = (ed >= sd)
+                    else:
+                        valid_ord = (ed.date() >= sd.date())
+                    if valid_ord:
                         ord_ok += 1
                     else:
                         self._add_violation(ViolationRecord(
@@ -1096,7 +1151,7 @@ class ComplianceRuleEngine:
                             table_file=t.file_name,
                             visit_id=r.get("visit_source_concept_id", ""),
                             field_name=f"{s_col} / {e_col}",
-                            observed_value=f"{sd} > {ed}",
+                            observed_value=f"{raw_s.strip()} > {raw_e.strip()}",
                             detail="医嘱结束时间早于开始时间。",
                         ))
         self._record_rule_summary(
@@ -1110,11 +1165,16 @@ class ComplianceRuleEngine:
             if not t or not t.exists:
                 continue
             for r in t.rows:
-                rd = parse_dt(r.get("receiving_date", ""))
-                rp = parse_dt(r.get("report_date", ""))
+                raw_rd, raw_rp = r.get("receiving_date", ""), r.get("report_date", "")
+                rd = parse_dt(raw_rd)
+                rp = parse_dt(raw_rp)
                 if rd and rp:
                     lab_t_chk += 1
-                    if rp >= rd:
+                    if has_time_component(raw_rd) and has_time_component(raw_rp):
+                        valid_lab = (rp >= rd)
+                    else:
+                        valid_lab = (rp.date() >= rd.date())
+                    if valid_lab:
                         lab_t_ok += 1
                     else:
                         self._add_violation(ViolationRecord(
@@ -1125,7 +1185,7 @@ class ComplianceRuleEngine:
                             table_file=t.file_name,
                             visit_id=r.get("visit_source_concept_id", ""),
                             field_name="receiving_date / report_date",
-                            observed_value=f"{rd} > {rp}",
+                            observed_value=f"{raw_rd.strip()} > {raw_rp.strip()}",
                             detail="检验报告时间早于标本接收时间。",
                         ))
         self._record_rule_summary(
@@ -1428,14 +1488,16 @@ class ComplianceRuleEngine:
 
         # 7.3 Inpatient events within [admission_date, discharge_date] window (Timeliness/Accuracy)
         fp_tbl = self.tables.get("inpatient_front_page")
-        windows: Dict[str, Tuple[datetime, datetime]] = {}
+        windows: Dict[str, Tuple[Any, Any, bool, bool]] = {}
         if fp_tbl and fp_tbl.exists:
             for r in fp_tbl.rows:
                 vid = r.get("visit_source_concept_id", "").strip()
-                adt = parse_dt(r.get("admission_date", ""))
-                ddt = parse_dt(r.get("discharge_date", ""))
+                raw_adm = r.get("admission_date", "")
+                raw_dis = r.get("discharge_date", "")
+                adt = parse_dt(raw_adm)
+                ddt = parse_dt(raw_dis)
                 if vid and adt and ddt:
-                    windows[vid] = (adt, ddt)
+                    windows[vid] = (adt, ddt, has_time_component(raw_adm), has_time_component(raw_dis))
 
         win_checked = 0
         win_passed = 0
@@ -1457,15 +1519,16 @@ class ComplianceRuleEngine:
                 vid = r.get("visit_source_concept_id", "").strip()
                 if vid not in windows:
                     continue
-                edt = parse_dt(r.get(dcol, ""))
+                raw_edt = r.get(dcol, "")
+                edt = parse_dt(raw_edt)
                 if not edt:
                     continue
                 win_checked += 1
-                adt, ddt = windows[vid]
-                if date_only_tol:
-                    ok = adt.date() <= edt.date() <= ddt.date()
-                else:
-                    ok = adt <= edt <= ddt
+                adt, ddt, adm_has_t, dis_has_t = windows[vid]
+                evt_has_t = has_time_component(raw_edt)
+                low_ok = (adt <= edt) if (not date_only_tol and adm_has_t and evt_has_t) else (adt.date() <= edt.date())
+                high_ok = (edt <= ddt) if (not date_only_tol and dis_has_t and evt_has_t) else (edt.date() <= ddt.date())
+                ok = low_ok and high_ok
                 if ok:
                     win_passed += 1
                 else:
@@ -1543,6 +1606,7 @@ class ComplianceRuleEngine:
                         missing_parts.append(f"单位无效('{unit}')")
                     if not ref_ok:
                         missing_parts.append(f"参考区间非规范数值(low='{lo}',high='{hi}')")
+                    val_disp = val_src or val_num
                     self._add_violation(ViolationRecord(
                         rule_id="WS445_4_LAB_TRIAD_COMPLETENESS",
                         standard_ref="WS 445.4 / 临床检验数据质控",
@@ -1551,7 +1615,7 @@ class ComplianceRuleEngine:
                         table_file=tbl.file_name,
                         visit_id=r.get("visit_source_concept_id", ""),
                         field_name="value / unit / range_low~high",
-                        observed_value=f"val={val_src}, unit={unit}, ref={lo}~{hi}",
+                        observed_value=f"val={val_disp}, unit={unit}, ref={lo}~{hi}",
                         detail=f"定量检验项目 `{r.get('measurement_name','')}` 缺少完整三要素：" + "；".join(missing_parts),
                     ))
             by_table[tbl.file_name] = {

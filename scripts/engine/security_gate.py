@@ -12,9 +12,10 @@ from .common import (
     GENERIC_HOSPITAL_PHRASES,
     RE_HOSPITAL_NAME,
     RE_IDCARD,
-    RE_LEADING_VERB,
     RE_PHONE,
     RE_STAFF_NAME,
+    clean_hospital_mention,
+    is_deidentified_placeholder,
     parse_dt,
 )
 from .loader import LoadedTable
@@ -142,7 +143,7 @@ def run_security_and_deid_gate(
                 )
                 if is_sens_row_field:
                     vstrip = val.strip()
-                    if vstrip and vstrip not in mask_tokens and not (set(vstrip) <= {"*", "-"}):
+                    if vstrip and not is_deidentified_placeholder(vstrip, mask_tokens):
                         label = r.get("section_name", col) if col == "section_text" else col
                         is_staff_field = any(k in label for k in ("医生", "医师", "护士", "工号", "executor", "provider", "doctor", "director"))
                         tier = "P1_STAFF_REMEDIATION" if is_staff_field else "P0_PATIENT_VETO"
@@ -214,7 +215,7 @@ def run_security_and_deid_gate(
                             )
 
                     for raw_hname in RE_HOSPITAL_NAME.findall(val):
-                        hname = RE_LEADING_VERB.sub("", raw_hname).strip()
+                        hname = clean_hospital_mention(raw_hname)
                         if len(hname) < 4 or hname in GENERIC_HOSPITAL_PHRASES:
                             continue
                         hospital_mentions.add(hname)
@@ -370,11 +371,18 @@ def run_security_and_deid_gate(
     blocking_reasons = [f"{k}: {v} 处" for k, v in sorted(p0_summary.items())]
     p1_reasons = [f"{k}: {v} 处" for k, v in sorted(p1_summary.items())]
 
-    # Bounded samples grouped by finding_type
+    # Bounded samples grouped by finding_type (legacy) and by (tier, finding_type) for accurate report display
     samples_by_type: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    counts_by_tier_and_type: Dict[str, int] = defaultdict(int)
+    samples_by_tier_and_type: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for f in findings:
+        fd = f.to_dict()
         if len(samples_by_type[f.finding_type]) < top_n:
-            samples_by_type[f.finding_type].append(f.to_dict())
+            samples_by_type[f.finding_type].append(fd)
+        tt_key = f"{f.tier}|{f.finding_type}"
+        counts_by_tier_and_type[tt_key] += 1
+        if len(samples_by_tier_and_type[tt_key]) < top_n:
+            samples_by_tier_and_type[tt_key].append(fd)
 
     return {
         "standard_refs": ["GB/T 39725-2020", "GB/T 37964-2019", "GB/T 42460-2023"],
@@ -407,5 +415,7 @@ def run_security_and_deid_gate(
         "hospital_quasi_identifiers_detected": sorted(hospital_mentions),
         "counts_by_type": dict(counts_by_type),
         "samples_by_type": dict(samples_by_type),
+        "counts_by_tier_and_type": dict(counts_by_tier_and_type),
+        "samples_by_tier_and_type": dict(samples_by_tier_and_type),
         "all_findings": [f.to_dict() for f in findings],
     }

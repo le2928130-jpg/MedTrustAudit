@@ -153,16 +153,20 @@ def _render_security_section(sg: Dict[str, Any]) -> List[str]:
         "",
     ]
 
-    if sg["samples_by_type"]:
+    grouped_samples = sg.get("samples_by_tier_and_type") or sg.get("samples_by_type") or {}
+    grouped_counts = sg.get("counts_by_tier_and_type") or sg.get("counts_by_type") or {}
+    if grouped_samples:
         lines.append("### 安全与脱敏门禁检出明细（原表均为明文，报告二次打码展示）")
         tier_order = {"P0_PATIENT_VETO": 0, "P1_STAFF_REMEDIATION": 1, "P2_QUASI_ID_NOTICE": 2}
-        ordered_types = sorted(
-            sg["samples_by_type"].items(),
-            key=lambda kv: tier_order.get(kv[1][0].get("tier", "P2_QUASI_ID_NOTICE"), 9),
+        ordered_groups = sorted(
+            grouped_samples.items(),
+            key=lambda kv: (tier_order.get(kv[1][0].get("tier", "P2_QUASI_ID_NOTICE"), 9), kv[0]),
         )
-        for ftype, samples in ordered_types:
-            total_c = sg["counts_by_type"].get(ftype, len(samples))
-            t_lbl = _TIER_LABELS.get(samples[0].get("tier", ""), "提示")
+        for gkey, samples in ordered_groups:
+            tier_code = samples[0].get("tier", "")
+            ftype = samples[0].get("finding_type", gkey)
+            total_c = grouped_counts.get(gkey, len(samples))
+            t_lbl = _TIER_LABELS.get(tier_code, "提示")
             lines.append(f"#### [{t_lbl}] `{ftype}`（共 {total_c} 处，展示前 {len(samples)} 条）")
             for s in samples:
                 lines.append(

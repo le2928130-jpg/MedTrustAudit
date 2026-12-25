@@ -201,7 +201,7 @@
         {"col": "visit_source_concept_id", "de": "DE01.00.014.00", "label": "住院号", "sensitive": false},
         {"col": "measurement_date", "de": "DE04.50.137.00", "label": "标本采样/检验日期时间", "sensitive": false},
         {"col": "measurement_name", "de": "DE04.30.020.00", "label": "检验项目名称", "sensitive": false},
-        {"col": "value_source_value", "de": "DE04.30.015.00", "label": "检验定量/定性结果", "sensitive": false},
+        {"col": "value_source_value", "alt_cols": ["value_as_number"], "de": "DE04.30.015.00", "label": "检验定量/定性结果", "sensitive": false},
         {"col": "sample_name", "de": "DE04.50.134.00", "label": "标本类别", "sensitive": false},
         {"col": "report_date", "de": "DE04.50.133.00", "label": "检验报告日期时间", "sensitive": false}
       ],
@@ -217,7 +217,7 @@
         {"col": "visit_source_concept_id", "de": "DE01.00.010.00", "label": "门急诊号", "sensitive": false},
         {"col": "measurement_date", "de": "DE04.50.137.00", "label": "标本采样/检验日期时间", "sensitive": false},
         {"col": "measurement_name", "de": "DE04.30.020.00", "label": "检验项目名称", "sensitive": false},
-        {"col": "value_source_value", "de": "DE04.30.015.00", "label": "检验定量/定性结果", "sensitive": false},
+        {"col": "value_source_value", "alt_cols": ["value_as_number"], "de": "DE04.30.015.00", "label": "检验定量/定性结果", "sensitive": false},
         {"col": "sample_name", "de": "DE04.50.134.00", "label": "标本类别", "sensitive": false},
         {"col": "report_date", "de": "DE04.50.133.00", "label": "检验报告日期时间", "sensitive": false}
       ],
