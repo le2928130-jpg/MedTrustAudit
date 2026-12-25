@@ -1,0 +1,8 @@
+{
+  "ethics_approval_no": "EC-YYYY-XXXX（示例，请替换为实际医院伦理委员会批件号）",
+  "informed_consent_mode": "知情同意 / 泛知情同意 / 伦理豁免知情同意",
+  "data_governance_sop_ref": "SOP-RWE-DG-001（数据提取、脱敏与清洗 SOP 编号）",
+  "audit_trail_available": "是（源系统抽取日志与清洗脚本版本留存可查）",
+  "hgr_involved": "否（如涉及人类遗传资源请填写审批/备案号）",
+  "cross_border_transfer": "否（如涉及出境请填写安全评估/标准合同备案号）"
+}

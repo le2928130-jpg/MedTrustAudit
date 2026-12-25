@@ -1,0 +1,346 @@
+{
+  "schema_profile": "omop_like_ehr_17tables_v1",
+  "description": "类 OMOP 17表导出结构到 WS 445-2014 九大核心子集及国标基础数据元的映射配置（可通过替换本文件适配其他医院异构表）",
+  "deidentified_mask_tokens": ["*", "**", "***", "****", "已脱敏", "脱敏", "[MASKED]"],
+  "tables": {
+    "inpatient_front_page": {
+      "file_name": "病案首页.csv",
+      "ws445_part": "WS 445.10",
+      "ws445_name": "住院病案首页",
+      "gbt39725_categories": ["个人属性数据", "健康状况数据", "医疗应用数据", "医疗支付数据"],
+      "visit_key": "visit_source_concept_id",
+      "person_key": "person_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.014.00", "label": "住院号/就诊标识", "sensitive": false},
+        {"col": "medical_record_id", "de": "DE01.00.004.00", "label": "病案号", "sensitive": false},
+        {"col": "payment_way", "de": "DE07.00.007.00", "label": "医疗付费方式", "sensitive": false},
+        {"col": "gender_source_value", "de": "DE02.01.040.00", "label": "性别", "sensitive": false},
+        {"col": "birth_date", "de": "DE02.01.005.01", "label": "出生日期", "sensitive": false},
+        {"col": "age", "de": "DE02.01.026.00", "label": "年龄（岁）", "sensitive": false, "conditional_note": "满1周岁必填"},
+        {"col": "marital_status", "de": "DE02.01.018.00", "label": "婚姻状况", "sensitive": false},
+        {"col": "admission_way", "de": "DE09.00.052.00", "label": "入院途径", "sensitive": false},
+        {"col": "admission_date", "de": "DE06.00.092.00", "label": "入院日期时间", "sensitive": false},
+        {"col": "admission_department", "de": "DE08.10.026.00", "label": "入院科别", "sensitive": false},
+        {"col": "discharge_date", "de": "DE06.00.017.00", "label": "出院日期时间", "sensitive": false},
+        {"col": "discharge_department", "de": "DE08.10.026.00", "label": "出院科别", "sensitive": false},
+        {"col": "real_admission_days", "de": "DE06.00.310.00", "label": "实际住院天数", "sensitive": false},
+        {"col": "discharge_type", "de": "DE06.00.223.00", "label": "离院方式", "sensitive": false},
+        {"col": "medical_quality", "de": "DE09.00.103.00", "label": "病案质量", "sensitive": false},
+        {"col": "abo", "de": "DE04.50.001.00", "label": "ABO血型", "sensitive": false},
+        {"col": "rh", "de": "DE04.50.010.00", "label": "Rh血型", "sensitive": false},
+        {"col": "total_cost", "de": "DE07.00.010.00", "label": "住院总费用", "sensitive": false},
+        {"col": "health_card_id", "de": "DE01.00.021.00", "label": "居民健康卡号", "sensitive": true},
+        {"col": "phone", "de": "DE02.01.010.00", "label": "联系电话", "sensitive": true},
+        {"col": "work_address", "de": "DE02.01.009.00", "label": "工作单位及地址", "sensitive": true},
+        {"col": "contacts_name", "de": "DE02.01.039.00", "label": "联系人姓名", "sensitive": true},
+        {"col": "contacts_phone", "de": "DE02.01.010.00", "label": "联系人电话", "sensitive": true},
+        {"col": "director", "de": "DE02.01.039.00", "label": "科主任签名", "sensitive": true},
+        {"col": "chief_doctor", "de": "DE02.01.039.00", "label": "主任(副主任)医师签名", "sensitive": true},
+        {"col": "attending_doctor", "de": "DE02.01.039.00", "label": "主治医师签名", "sensitive": true},
+        {"col": "resident_doctor", "de": "DE02.01.039.00", "label": "住院医师签名", "sensitive": true},
+        {"col": "duty_nurse", "de": "DE02.01.039.00", "label": "责任护士签名", "sensitive": true},
+        {"col": "quality_doctor", "de": "DE02.01.039.00", "label": "质控医师签名", "sensitive": true},
+        {"col": "quality_nurse", "de": "DE02.01.039.00", "label": "质控护士签名", "sensitive": true}
+      ],
+      "code_fields": [
+        {"col": "gender_source_value", "code_system": "GBT_2261_1_GENDER", "de": "DE02.01.040.00", "label": "性别"},
+        {"col": "marital_status", "code_system": "GBT_2261_2_MARITAL", "de": "DE02.01.018.00", "label": "婚姻状况"},
+        {"col": "payment_way", "code_system": "CV07_10_005_PAYMENT_WAY", "de": "DE07.00.007.00", "label": "医疗付费方式"},
+        {"col": "admission_way", "code_system": "CV09_00_403_ADMISSION_WAY", "de": "DE09.00.052.00", "label": "入院途径"},
+        {"col": "discharge_type", "code_system": "CV06_00_226_DISCHARGE_TYPE", "de": "DE06.00.223.00", "label": "离院方式"},
+        {"col": "abo", "code_system": "CV04_50_005_ABO", "de": "DE04.50.001.00", "label": "ABO血型"},
+        {"col": "rh", "code_system": "CV04_50_020_RH", "de": "DE04.50.010.00", "label": "Rh血型"},
+        {"col": "medical_quality", "code_system": "WS445_MEDICAL_QUALITY", "de": "DE09.00.103.00", "label": "病案质量"}
+      ],
+      "top_level_cost_cols": [
+        "medical_service_cost", "treat_operation_cost", "nursing_cost", "medical_services_other_cost",
+        "pathologic_diagnosis_cost", "lab_diagnosis_cost", "image_diagnosis_cost", "clinical_diagnosis_cost",
+        "non_operation_treat_cost", "operation_treat_cost", "rehabilitation_cost", "tcm_treat_cost",
+        "wm_drug_cost", "tcm_drug_cost", "herbal_drug_cost",
+        "blood_cost", "aibumin_cost", "globulin_cost", "coagulation_cost", "cytokine_cost",
+        "exam_material_cost", "treat_material_cost", "operation_material_cost", "other_cost"
+      ],
+      "sub_cost_relations": [
+        {"parent": "non_operation_treat_cost", "children": ["clinical_physical_cost"]},
+        {"parent": "operation_treat_cost", "children": ["anaes_cost", "operation_cost"]},
+        {"parent": "wm_drug_cost", "children": ["antibiotics_cost"]}
+      ]
+    },
+    "inpatient_basic": {
+      "file_name": "住院患者基本信息.csv",
+      "ws445_part": "WS 445.10",
+      "ws445_name": "住院患者基础人口学",
+      "gbt39725_categories": ["个人属性数据"],
+      "visit_key": "visit_source_concept_id",
+      "person_key": "person_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.014.00", "label": "住院号/就诊标识", "sensitive": false},
+        {"col": "person_id", "de": "DE01.00.004.00", "label": "患者主索引", "sensitive": false},
+        {"col": "gender_source_value", "de": "DE02.01.040.00", "label": "性别", "sensitive": false},
+        {"col": "birthday", "de": "DE02.01.005.01", "label": "出生日期", "sensitive": false},
+        {"col": "race_source_value", "de": "DE02.01.025.00", "label": "民族", "sensitive": false}
+      ],
+      "code_fields": [
+        {"col": "gender_source_value", "code_system": "GBT_2261_1_GENDER", "de": "DE02.01.040.00", "label": "性别"},
+        {"col": "race_source_value", "code_system": "GBT_3304_ETHNICITY", "de": "DE02.01.025.00", "label": "民族"}
+      ]
+    },
+    "inpatient_diagnosis": {
+      "file_name": "住院诊断记录.csv",
+      "ws445_part": "WS 445.10",
+      "ws445_name": "住院诊断记录",
+      "gbt39725_categories": ["健康状况数据", "医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "person_key": "person_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.014.00", "label": "住院号", "sensitive": false},
+        {"col": "diagnosis_date", "de": "DE05.01.058.00", "label": "诊断日期", "sensitive": false},
+        {"col": "diagnosis_class", "de": "DE05.01.024.00", "label": "诊断类别", "sensitive": false},
+        {"col": "diagnosis_name", "de": "DE05.01.025.00", "label": "诊断名称", "sensitive": false},
+        {"col": "diagnosis_code", "de": "DE05.01.024.00", "label": "疾病编码(ICD-10)", "sensitive": false}
+      ],
+      "code_fields": []
+    },
+    "outpatient_basic": {
+      "file_name": "门诊患者基本信息.csv",
+      "ws445_part": "WS 445.2",
+      "ws445_name": "门诊患者基础人口学",
+      "gbt39725_categories": ["个人属性数据"],
+      "visit_key": "visit_source_concept_id",
+      "person_key": "person_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.010.00", "label": "门急诊号", "sensitive": false},
+        {"col": "person_id", "de": "DE01.00.004.00", "label": "患者主索引", "sensitive": false},
+        {"col": "gender_source_value", "de": "DE02.01.040.00", "label": "性别", "sensitive": false},
+        {"col": "birthday", "de": "DE02.01.005.01", "label": "出生日期", "sensitive": false},
+        {"col": "race_source_value", "de": "DE02.01.025.00", "label": "民族", "sensitive": false}
+      ],
+      "code_fields": [
+        {"col": "gender_source_value", "code_system": "GBT_2261_1_GENDER", "de": "DE02.01.040.00", "label": "性别"},
+        {"col": "race_source_value", "code_system": "GBT_3304_ETHNICITY", "de": "DE02.01.025.00", "label": "民族"}
+      ]
+    },
+    "outpatient_emr": {
+      "file_name": "门急诊病历.csv",
+      "ws445_part": "WS 445.2",
+      "ws445_name": "门(急)诊病历",
+      "gbt39725_categories": ["健康状况数据", "医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "required_sections": ["主诉", "现病史", "查体", "诊断", "处理"],
+      "sensitive_sections": ["姓名", "治疗医师", "医生工号"],
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.010.00", "label": "门急诊号", "sensitive": false},
+        {"col": "note_date", "de": "DE06.00.062.00", "label": "就诊/记录日期时间", "sensitive": false},
+        {"col": "section_name", "de": "WS445.2-SEC", "label": "病历章节名", "sensitive": false},
+        {"col": "section_text", "de": "WS445.2-TXT", "label": "病历章节内容", "sensitive": false}
+      ],
+      "code_fields": []
+    },
+    "outpatient_drug_order": {
+      "file_name": "门诊药品医嘱记录.csv",
+      "ws445_part": "WS 445.3",
+      "ws445_name": "门（急）诊处方",
+      "gbt39725_categories": ["医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.010.00", "label": "门急诊号", "sensitive": false},
+        {"col": "drug_exposure_start_date", "de": "DE08.50.033.00", "label": "处方开立日期", "sensitive": false},
+        {"col": "drug_name", "de": "DE08.50.022.00", "label": "药物名称", "sensitive": false},
+        {"col": "effective_drug_dose", "de": "DE08.50.023.00", "label": "药物使用次剂量", "sensitive": false},
+        {"col": "dose_unit_source_value", "de": "DE08.50.024.00", "label": "药物使用剂量单位", "sensitive": false},
+        {"col": "route_source_value", "de": "DE06.00.134.00", "label": "用药途径", "sensitive": false},
+        {"col": "medication_frequency", "de": "DE06.00.133.00", "label": "药物使用频次", "sensitive": false},
+        {"col": "provider_name", "de": "DE02.01.039.00", "label": "处方开立医师签名", "sensitive": true}
+      ],
+      "code_fields": [
+        {"col": "route_source_value", "code_system": "WS364_CV06_00_102_DRUG_ROUTE", "de": "DE06.00.134.00", "label": "用药途径"},
+        {"col": "medication_frequency", "code_system": "WS364_CV06_00_228_DRUG_FREQ", "de": "DE06.00.133.00", "label": "药物使用频次"}
+      ]
+    },
+    "inpatient_exam": {
+      "file_name": "住院检查记录.csv",
+      "ws445_part": "WS 445.4",
+      "ws445_name": "检查检验记录(住院检查)",
+      "gbt39725_categories": ["健康状况数据", "医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.014.00", "label": "住院号", "sensitive": false},
+        {"col": "technology_name", "de": "DE04.30.020.00", "label": "检查项目名称", "sensitive": false},
+        {"col": "technology_type", "de": "DE04.30.018.00", "label": "检查类别", "sensitive": false},
+        {"col": "check_result", "de": "DE04.30.009.00", "label": "检查报告结果", "sensitive": false}
+      ],
+      "missing_standard_columns": [
+        {"expected_de": "DE04.30.016.00", "label": "检查日期/报告日期时间"}
+      ],
+      "code_fields": []
+    },
+    "outpatient_exam": {
+      "file_name": "门诊检查记录.csv",
+      "ws445_part": "WS 445.4",
+      "ws445_name": "检查检验记录(门诊检查)",
+      "gbt39725_categories": ["健康状况数据", "医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.010.00", "label": "门急诊号", "sensitive": false},
+        {"col": "technology_name", "de": "DE04.30.020.00", "label": "检查项目名称", "sensitive": false},
+        {"col": "technology_type", "de": "DE04.30.018.00", "label": "检查类别", "sensitive": false},
+        {"col": "check_result", "de": "DE04.30.009.00", "label": "检查报告结果", "sensitive": false}
+      ],
+      "missing_standard_columns": [
+        {"expected_de": "DE04.30.016.00", "label": "检查日期/报告日期时间"}
+      ],
+      "code_fields": []
+    },
+    "inpatient_lab": {
+      "file_name": "住院检验记录.csv",
+      "ws445_part": "WS 445.4",
+      "ws445_name": "检查检验记录(住院检验)",
+      "gbt39725_categories": ["健康状况数据", "医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.014.00", "label": "住院号", "sensitive": false},
+        {"col": "measurement_date", "de": "DE04.50.137.00", "label": "标本采样/检验日期时间", "sensitive": false},
+        {"col": "measurement_name", "de": "DE04.30.020.00", "label": "检验项目名称", "sensitive": false},
+        {"col": "value_source_value", "de": "DE04.30.015.00", "label": "检验定量/定性结果", "sensitive": false},
+        {"col": "sample_name", "de": "DE04.50.134.00", "label": "标本类别", "sensitive": false},
+        {"col": "report_date", "de": "DE04.50.133.00", "label": "检验报告日期时间", "sensitive": false}
+      ],
+      "code_fields": []
+    },
+    "outpatient_lab": {
+      "file_name": "门诊检验记录.csv",
+      "ws445_part": "WS 445.4",
+      "ws445_name": "检查检验记录(门诊检验)",
+      "gbt39725_categories": ["健康状况数据", "医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.010.00", "label": "门急诊号", "sensitive": false},
+        {"col": "measurement_date", "de": "DE04.50.137.00", "label": "标本采样/检验日期时间", "sensitive": false},
+        {"col": "measurement_name", "de": "DE04.30.020.00", "label": "检验项目名称", "sensitive": false},
+        {"col": "value_source_value", "de": "DE04.30.015.00", "label": "检验定量/定性结果", "sensitive": false},
+        {"col": "sample_name", "de": "DE04.50.134.00", "label": "标本类别", "sensitive": false},
+        {"col": "report_date", "de": "DE04.50.133.00", "label": "检验报告日期时间", "sensitive": false}
+      ],
+      "code_fields": []
+    },
+    "surgery_record": {
+      "file_name": "手术记录.csv",
+      "ws445_part": "WS 445.5",
+      "ws445_name": "一般治疗处置记录(手术记录)",
+      "gbt39725_categories": ["医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.014.00", "label": "住院号", "sensitive": false},
+        {"col": "operation_date", "de": "DE06.00.095.00", "label": "手术及操作日期时间", "sensitive": false},
+        {"col": "operation_name", "de": "DE06.00.094.00", "label": "手术及操作名称", "sensitive": false},
+        {"col": "operation_code", "de": "DE06.00.093.00", "label": "手术及操作编码(ICD-9-CM-3)", "sensitive": false},
+        {"col": "operation_grade_code", "de": "DE06.00.255.00", "label": "手术级别", "sensitive": false},
+        {"col": "anaes_method", "de": "DE06.00.073.00", "label": "麻醉方法代码", "sensitive": false},
+        {"col": "wound_healing_grade", "de": "DE05.10.147.00", "label": "切口愈合等级", "sensitive": false}
+      ],
+      "code_fields": [
+        {"col": "operation_grade_code", "code_system": "WS445_OPERATION_GRADE", "de": "DE06.00.255.00", "label": "手术级别"},
+        {"col": "anaes_method", "code_system": "WS364_CV06_00_103_ANAES_METHOD", "de": "DE06.00.073.00", "label": "麻醉方法"},
+        {"col": "wound_healing_grade", "code_system": "WS445_WOUND_HEALING", "de": "DE05.10.147.00", "label": "切口愈合等级"}
+      ]
+    },
+    "admission_note": {
+      "file_name": "入院记录.csv",
+      "ws445_part": "WS 445.12",
+      "ws445_name": "入院记录",
+      "gbt39725_categories": ["健康状况数据", "医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "required_sections": ["主诉", "现病史", "既往史", "个人史", "家族史"],
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.014.00", "label": "住院号", "sensitive": false},
+        {"col": "note_date", "de": "DE06.00.092.00", "label": "记录日期时间", "sensitive": false},
+        {"col": "section_name", "de": "WS445.12-SEC", "label": "章节名称", "sensitive": false},
+        {"col": "section_text", "de": "WS445.12-TXT", "label": "章节正文", "sensitive": false}
+      ],
+      "code_fields": []
+    },
+    "first_course_note": {
+      "file_name": "首次病程记录.csv",
+      "ws445_part": "WS 445.13",
+      "ws445_name": "住院病程记录(首次病程)",
+      "gbt39725_categories": ["健康状况数据", "医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.014.00", "label": "住院号", "sensitive": false},
+        {"col": "note_date", "de": "DE06.00.220.00", "label": "记录日期时间", "sensitive": false},
+        {"col": "note_text", "de": "DE06.00.296.00", "label": "首次病程正文", "sensitive": false},
+        {"col": "department_name", "de": "DE08.10.026.00", "label": "科室名称", "sensitive": false},
+        {"col": "provider_id", "de": "DE02.01.039.00", "label": "记录医师标识", "sensitive": true}
+      ],
+      "code_fields": []
+    },
+    "course_note": {
+      "file_name": "病程记录.csv",
+      "ws445_part": "WS 445.13",
+      "ws445_name": "住院病程记录(日常/查房/综合)",
+      "gbt39725_categories": ["健康状况数据", "医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.014.00", "label": "住院号", "sensitive": false},
+        {"col": "note_date", "de": "DE06.00.220.00", "label": "记录日期时间", "sensitive": false},
+        {"col": "note_title", "de": "WS445.13-TTL", "label": "病程标题", "sensitive": false},
+        {"col": "note_text", "de": "DE06.00.296.00", "label": "病程正文", "sensitive": false},
+        {"col": "provider_id", "de": "DE02.01.039.00", "label": "记录医师标识", "sensitive": true}
+      ],
+      "code_fields": []
+    },
+    "inpatient_drug_order": {
+      "file_name": "住院药品医嘱.csv",
+      "ws445_part": "WS 445.14",
+      "ws445_name": "住院医嘱(药品)",
+      "gbt39725_categories": ["医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.014.00", "label": "住院号", "sensitive": false},
+        {"col": "drug_exposure_start_date", "de": "DE06.00.222.00", "label": "医嘱开立/开始时间", "sensitive": false},
+        {"col": "drug_name", "de": "DE08.50.022.00", "label": "药品名称", "sensitive": false},
+        {"col": "effective_drug_dose", "de": "DE08.50.023.00", "label": "单次剂量", "sensitive": false},
+        {"col": "dose_unit_source_value", "de": "DE08.50.024.00", "label": "剂量单位", "sensitive": false},
+        {"col": "route_source_value", "de": "DE06.00.134.00", "label": "给药途径", "sensitive": false},
+        {"col": "medication_frequency", "de": "DE06.00.133.00", "label": "使用频次", "sensitive": false},
+        {"col": "provider_name", "de": "DE02.01.039.00", "label": "开嘱医师签名", "sensitive": true}
+      ],
+      "code_fields": [
+        {"col": "route_source_value", "code_system": "WS364_CV06_00_102_DRUG_ROUTE", "de": "DE06.00.134.00", "label": "给药途径"},
+        {"col": "medication_frequency", "code_system": "WS364_CV06_00_228_DRUG_FREQ", "de": "DE06.00.133.00", "label": "使用频次"}
+      ]
+    },
+    "outpatient_non_drug_order": {
+      "file_name": "门诊非药品医嘱记录.csv",
+      "ws445_part": "WS 445.14",
+      "ws445_name": "非药品医嘱(门诊检验/检查/处置)",
+      "gbt39725_categories": ["医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.010.00", "label": "门急诊号", "sensitive": false},
+        {"col": "order_name", "de": "DE06.00.288.00", "label": "医嘱项目内容", "sensitive": false},
+        {"col": "order_start_date", "de": "DE06.00.220.00", "label": "医嘱开立时间", "sensitive": false},
+        {"col": "order_type", "de": "DE06.00.289.00", "label": "医嘱项目类型", "sensitive": false},
+        {"col": "department_name", "de": "DE08.10.026.00", "label": "开单科室", "sensitive": false},
+        {"col": "executor", "de": "DE02.01.039.00", "label": "执行人签名", "sensitive": true}
+      ],
+      "code_fields": []
+    },
+    "discharge_note": {
+      "file_name": "出院记录.csv",
+      "ws445_part": "WS 445.15",
+      "ws445_name": "出院小结",
+      "gbt39725_categories": ["健康状况数据", "医疗应用数据"],
+      "visit_key": "visit_source_concept_id",
+      "required_fields": [
+        {"col": "visit_source_concept_id", "de": "DE01.00.014.00", "label": "住院号", "sensitive": false},
+        {"col": "note_date", "de": "DE06.00.017.00", "label": "记录日期时间", "sensitive": false},
+        {"col": "admission_diagnosis", "de": "DE05.01.025.00", "label": "入院诊断", "sensitive": false},
+        {"col": "discharge_diagnosis", "de": "DE05.01.025.00", "label": "出院诊断", "sensitive": false},
+        {"col": "treatment_process", "de": "DE06.00.296.00", "label": "诊疗经过", "sensitive": false},
+        {"col": "discharge_situation", "de": "DE06.00.193.00", "label": "出院情况", "sensitive": false}
+      ],
+      "code_fields": []
+    }
+  }
+}

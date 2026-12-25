@@ -1,0 +1,34 @@
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# IDE & OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Audit outputs & local temporary test artifacts
+outputs/
+tmp_selftest/
+*.log
+
+# Sensitive clinical datasets, local manifests, documents & secrets (NEVER commit!)
+.env
+*.secret
+*.docx
+*.xlsx
+*registry*.json
+*delivery_index*.json
+compliance_manifest*.json
+!examples/compliance_manifest.example.json
+data/
+DATA/
+DATA_DEMO/
+*_DATA/
+*_data/
