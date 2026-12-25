@@ -15,7 +15,7 @@
 python -m unittest discover -s tests -v
 ```
 
-看到 `Ran 4 tests ... OK` 即表示环境与核心引擎全部就绪。
+看到 `Ran 10 tests ... OK` 即表示环境与核心引擎全部就绪。
 
 ---
 
@@ -106,6 +106,18 @@ python scripts/run_eval.py --data-dir ./my_clinical_data --out-dir ./outputs/aud
 python scripts/run_eval.py --data-dir ./other_hospital_csv --out-dir ./outputs/other_hosp --mapping-config ./my_hospital_mapping.json --export-csv
 ```
 
+### 场景 6：运行三层隐式水印模拟评测与插件核验（可选参考原型）
+
+> 对齐 `GB/T 45909-2025` 与参考方案三主层（`.xlsx` 说明页底色+HMAC、标识符指纹、句末零宽字符）；**默认不开启，不拦截常规 RWE 合规审计**。
+
+```bash
+# 1. 基于任意脱敏 CSV 目录生成模拟双副本（K7M4 / T9Q2）、院内台账，并执行医学无损性与 11 项盲测评测
+python scripts/eval_watermark_demo.py --data-dir ./my_clinical_data --out-dir ./outputs/wm_demo
+
+# 2. 在主审计流程中显式挂载模拟水印台账执行三层核验
+python scripts/run_eval.py --data-dir ./outputs/wm_demo/delivery_K7M4/csv --out-dir ./outputs/audit_wm --watermark-registry ./outputs/wm_demo/watermark_registry.json
+```
+
 ### CLI 参数速查表
 
 | 参数 | 必填 | 说明 |
@@ -117,6 +129,7 @@ python scripts/run_eval.py --data-dir ./other_hospital_csv --out-dir ./outputs/o
 | `--mapping-config` | 否 | 自定义 Schema→WS 445 映射 JSON 路径 |
 | `--code-systems` | 否 | 自定义国标/行标值域字典 JSON 路径 |
 | `--compliance-manifest` | 否 | 线下合规准入声明 JSON（伦理/知情同意/Audit Trail/HGR/出境） |
+| `--watermark-registry` | 否 | 可选：模拟水印院内台账 JSON（传入后启用三层隐式水印参考核验插件，默认关闭不阻塞） |
 | `--icd10-dict` / `--icd9-dict` | 否 | 外部官方 ICD-10 / ICD-9-CM-3 码表文件 |
 | `--enable-llm` | 否 | 开启可选 LLM 病历语义内涵审校 |
 | `--llm-base-url` / `--llm-model` / `--llm-api-key` | 否 | LLM 接口参数（也可通过同名环境变量传入） |
@@ -169,4 +182,4 @@ python scripts/run_eval.py --data-dir ./other_hospital_csv --out-dir ./outputs/o
 - **Q2：报告里为什么出现“脱敏豁免”？**
   - `WS 445` 要求如“医师签名”“联系电话”等字段在院内病历中必填，但在 RWE 对外交付时必须脱敏（填 `*` 或 `**`）。工具对这类敏感必填项会自动给予**隐私脱敏豁免**，避免出现“脱敏了反而被判必填缺失”的矛盾。
 - **Q3：运行 `git push` 上传代码前如何防数据泄露？**
-  - `.gitignore` 已默认排除 `DATA/`、`DATA_DEMO/`、`outputs/`、`*.xlsx`、`*.docx` 与本地 `compliance_manifest*.json`。提交前请务必执行 `git status` 检查，确保待提交列表中不包含任何医院原始 CSV、审计产物或真实伦理批件文件。
+  - `.gitignore` 已默认排除 `DATA/`、`DATA_DEMO/`、`outputs/`、`*.xlsx`、`*.docx`、`*registry*.json` 与本地 `compliance_manifest*.json`。提交前请务必执行 `git status` 检查，确保待提交列表中不包含任何医院原始 CSV、审计产物、水印密钥台账或真实伦理批件文件。

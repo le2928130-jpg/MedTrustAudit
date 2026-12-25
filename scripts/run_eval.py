@@ -20,6 +20,7 @@ from engine.reporter import write_reports
 from engine.rule_checker import ComplianceRuleEngine
 from engine.rwe_standards import run_national_rwe_extensions
 from engine.security_gate import run_security_and_deid_gate
+from engine.watermark_demo import DocDemoWatermarkVerifier
 
 
 def parse_args() -> argparse.Namespace:
@@ -37,6 +38,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--icd9-dict", default=None, help="可选：外部官方国临/医保 ICD-9-CM-3 手术码表文件（TXT/CSV/JSON）")
     parser.add_argument("--study-protocol", default=None, help="预留：甲方特定 RWE 方案入排条件配置文件")
     parser.add_argument("--compliance-manifest", default=None, help="可选：线下合规准入声明 JSON（伦理批件、知情同意/豁免、Audit Trail、HGR/出境声明；未传时不阻塞）")
+    parser.add_argument("--watermark-registry", default=None, help="可选：模拟水印院内台账 JSON（传入后启用三层隐式水印参考核验插件；默认不启用、不阻塞）")
 
     parser.add_argument("--top-n", type=int, default=20, help="每条规则在报告中保留的违规样例上限（默认 20）")
     parser.add_argument("--export-csv", action="store_true", help="同时导出全量逐条违规明细 violations.csv")
@@ -65,7 +67,17 @@ def main() -> int:
     with open(args.code_systems, "r", encoding="utf-8") as fp:
         code_systems = json.load(fp)
 
-    integrity = build_integrity_report(args.data_dir)
+    wm_verifier = None
+    if args.watermark_registry:
+        if not os.path.isfile(args.watermark_registry):
+            print(f"[ERROR] 水印台账文件不存在: {args.watermark_registry}", file=sys.stderr)
+            return 1
+        try:
+            wm_verifier = DocDemoWatermarkVerifier(args.watermark_registry)
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            print(f"[ERROR] 无法加载水印台账文件: {exc}", file=sys.stderr)
+            return 1
+    integrity = build_integrity_report(args.data_dir, watermark_verifier=wm_verifier)
     tables = load_mapped_tables(args.data_dir, mapping_cfg)
 
     # Layer 1: Security & De-identification Veto Gate

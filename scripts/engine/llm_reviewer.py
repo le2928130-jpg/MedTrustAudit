@@ -6,6 +6,7 @@ import json
 import os
 import re
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any, Dict, List, Optional
 
@@ -110,7 +111,12 @@ def _call_openai_compatible(
     user_prompt: str,
     timeout_sec: int = 90,
 ) -> Dict[str, Any]:
-    url = base_url.rstrip("/")
+    url = base_url.strip().rstrip("/")
+    parsed_url = urllib.parse.urlparse(url)
+    if parsed_url.scheme.lower() not in ("http", "https") or not parsed_url.netloc:
+        raise ValueError(
+            f"不支持的 LLM 接口地址或协议: {parsed_url.scheme!r}（仅允许 http/https 且需包含有效主机名）"
+        )
     if not url.endswith("/chat/completions"):
         url = f"{url}/chat/completions"
 

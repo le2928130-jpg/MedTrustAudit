@@ -33,11 +33,18 @@ python <本技能目录>/scripts/run_eval.py --data-dir <待检多表CSV目录> 
 
 ### 2. 可选扩展开关
 - `--compliance-manifest <path>`：可选传入线下合规准入声明 JSON（格式见 [examples/compliance_manifest.example.json](./examples/compliance_manifest.example.json)；未传时不阻塞）；
+- `--watermark-registry <path>`：可选传入三层隐式水印模拟台账 JSON，在主审计流程中启用防篡改与溯源核验（**默认关闭、不阻塞常规审计**）；
 - `--icd10-dict <path>` / `--icd9-dict <path>`：挂载官方国临 2.0 / 医保 2.0 字典，将编码校验从格式正则升级为精确存在性映射；
 - `--enable-llm`：开启可选 OpenAI 兼容 LLM《病历书写基本规范》语义内涵审校（内置二次脱敏防火墙，通过 `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` 配置）；
 - `--mapping-config <path>`：切换异构医院表字段映射配置（默认加载本技能目录下的 [configs/omop_to_ws445.json](./configs/omop_to_ws445.json)）。
 
-### 3. 安装/挂载自检（可选）
+### 3. 可选：三层隐式水印模拟评测（仅当用户明确要求时调用）
+```bash
+python <本技能目录>/scripts/eval_watermark_demo.py --data-dir <脱敏底稿CSV目录> --out-dir <评测输出目录>
+```
+> 对齐 `GB/T 45909-2025` 参考方案（Excel 底色+HMAC、跨表标识符指纹、句末零宽字符），验证医学无损性与 11 项盲测抗衰减效果；绝不修改源 CSV，也不作为默认 RWE 合规拦截项。
+
+### 4. 安装/挂载自检（可选）
 ```bash
 python -m unittest discover -s <本技能目录>/tests -v
 ```

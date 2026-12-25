@@ -108,13 +108,38 @@ def write_reports(
 
 def _render_integrity_section(integrity: Dict[str, Any]) -> List[str]:
     wm = integrity["watermark_verification"]
-    return [
+    lines = [
         "## 零、数据完整性指纹与防篡改校验",
         f"- **评测数据目录**：`{integrity['data_dir']}`（共 {integrity['file_count']} 个 CSV 数据文件）",
         f"- **数据包文件级聚合 SHA-256**：`{integrity['bundle_sha256']}`",
         f"- **水印防篡改接口状态**：`{wm['status']}` — {wm['message']}",
-        "",
     ]
+    details = wm.get("details") or {}
+    layers = details.get("layers")
+    if isinstance(layers, dict) and layers:
+        attr_did = details.get("attributed_delivery_id")
+        lines.extend([
+            f"- **水印核验插件**：`{wm.get('verifier_name')}`"
+            + (f"（归属交付副本：`{attr_did}`）" if attr_did else ""),
+            "",
+            "| 水印层级 | 核验状态 | 归属编号 | 核验详情 |",
+            "| :--- | :--- | :--- | :--- |",
+        ])
+        layer_titles = {
+            "file_xlsx": "文件级（.xlsx 底色+HMAC）",
+            "identifier_fingerprint": "标识符指纹（编号辅助匹配）",
+            "text_zero_width": "文本级（句末零宽字符）",
+        }
+        for lk in ("file_xlsx", "identifier_fingerprint", "text_zero_width"):
+            lo = layers.get(lk)
+            if not lo:
+                continue
+            lines.append(
+                f"| {layer_titles.get(lk, lk)} | `{lo.get('status')}` | "
+                f"`{lo.get('attributed_delivery_id') or '-'}` | {lo.get('message', '')} |"
+            )
+    lines.append("")
+    return lines
 
 
 def _render_security_section(sg: Dict[str, Any]) -> List[str]:
